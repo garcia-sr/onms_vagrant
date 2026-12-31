@@ -111,8 +111,18 @@ if ! rpm -qa | grep -q opennms-core; then
   else
     echo "Installing opennms version $ONMS_VERSION from $ONMS_REPO_NAME repository..."
     SUFFIX="-$ONMS_VERSION"
+    # yum.opennms.org only carries the latest release; older ones are archived in the vault
+    cat <<EOF | sudo tee /etc/yum.repos.d/opennms-vault.repo
+[opennms-vault]
+name=OpenNMS Horizon ${ONMS_VERSION%-*} (vault)
+baseurl=https://vault.opennms.com/horizon/${ONMS_VERSION%-*}/rpm
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/yum.repos.d/opennms-repo-$ONMS_REPO_NAME-rhel$ROCKY_VERSION.gpg
+skip_if_unavailable=1
+EOF
   fi
-  sudo yum install -y -q opennms-core$SUFFIX opennms-webapp-jetty$SUFFIX
+  sudo yum install -y -q opennms-core$SUFFIX opennms-webapp-jetty$SUFFIX || { echo "ERROR: failed to install OpenNMS $ONMS_VERSION"; exit 1; }
   sudo yum install -y -q opennms-webapp-hawtio$SUFFIX
 else
   echo "OpenNMS $ONMS_VERSION is already installed!"
@@ -184,6 +194,7 @@ EOF
     sudo systemctl enable opennms
     sudo systemctl start opennms
     sudo firewall-cmd --permanent --add-port=8980/tcp #newer versions of RHEL start firewalld by default
+    sudo firewall-cmd --permanent --add-port=61616/tcp #ActiveMQ, used by the Minion
     sudo systemctl reload firewalld
   else
     echo "OpenNMS already configured!"
