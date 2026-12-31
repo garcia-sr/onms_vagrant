@@ -53,8 +53,18 @@ if ! rpm -qa | grep -q opennms-minion; then
   else
     echo "Installing opennms version $ONMS_VERSION from $ONMS_REPO_NAME repository..."
     SUFFIX="-$ONMS_VERSION"
+    # yum.opennms.org only carries the latest release; older ones are archived in the vault
+    cat <<EOF | sudo tee /etc/yum.repos.d/opennms-vault.repo
+[opennms-vault]
+name=OpenNMS Horizon ${ONMS_VERSION%-*} (vault)
+baseurl=https://vault.opennms.com/horizon/${ONMS_VERSION%-*}/rpm
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/yum.repos.d/opennms-repo-$ONMS_REPO_NAME-rhel$ROCKY_VERSION.gpg
+skip_if_unavailable=1
+EOF
   fi
-  sudo yum install -y -q opennms-minion$SUFFIX
+  sudo yum install -y -q opennms-minion$SUFFIX || { echo "ERROR: failed to install Minion $ONMS_VERSION"; exit 1; }
 else
   echo "Minion $ONMS_VERSION is already installed!"
 fi
@@ -64,10 +74,6 @@ fi
 if [ ! -f "$MINION_ETC/.git" ]; then
   echo "### Configuring OpenNMS Minion..."
 
-  cat <<EOF | sudo tee $MINION_ETC/featuresBoot.d/hawtio.boot
-hawtio-offline
-EOF
-
   MINION_ID=$(hostname)
   cat <<EOF | sudo tee $MINION_ETC/org.opennms.minion.controller.cfg
 location=$LOCATION
@@ -76,18 +82,20 @@ http-url=$ONMS_URL
 broker-url=$AMQ_URL
 EOF
 
-  cat <<EOF | sudo tee org.opennms.netmgt.trapd.cfg
+  cat <<EOF | sudo tee $MINION_ETC/org.opennms.netmgt.trapd.cfg
 trapd.listen.interface=0.0.0.0
 trapd.listen.port=$TRAP_PORT
 EOF
 
-  cat <<EOF | sudo tee org.opennms.netmgt.syslog.cfg
+  cat <<EOF | sudo tee $MINION_ETC/org.opennms.netmgt.syslog.cfg
 syslog.listen.interface=0.0.0.0
 syslog.listen.port=$SYSLOG_PORT
 EOF
 
   sudo systemctl enable minion
   sudo systemctl start minion
+  sudo firewall-cmd --permanent --add-port=$TRAP_PORT/udp --add-port=$SYSLOG_PORT/udp #newer versions of RHEL start firewalld by default
+  sudo systemctl reload firewalld
 
 fi
 

@@ -9,9 +9,9 @@
 JAVA_VERSION=${1-11};
 TIMEZONE=${2-America/New_York};
 
-# Update base OS
+# Update base OS (excluding OpenNMS, so re-provisioning never upgrades it by accident)
 
-sudo yum update -y -q
+sudo yum update -y -q --exclude="opennms*"
 
 # Install basic packages and dependencies
 
