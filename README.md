@@ -116,7 +116,7 @@ Settings are in the `opennms_cfg` and `minion_cfg` blocks at the top of the `Vag
 | `:rocky`        | `9`                | `9` or `10`                                                         |
 | `:java`         | `21`               | `17` or `21`. Horizon 36 requires `21`                              |
 | `:repo`         | `stable`           | OpenNMS package repository                                          |
-| `:version`      | `-latest-`         | `-latest-` or a version such as `36.0.6-1`. Use the same value for both VMs |
+| `:version`      | `-latest-`         | `-latest-` or a version such as `36.0.6`. Normally the same for both VMs |
 | `:postgres`     | `16`               | OpenNMS VM only. Horizon 36 supports 14 to 18                       |
 | `:location`     | `wherever`         | Minion VM only. The monitoring location the Minion reports          |
 
@@ -234,19 +234,21 @@ The Minion logs in as `admin` / `admin` by default, so it loses its connection i
 
 ### Install a specific OpenNMS version
 
-Set `:version` in both `opennms_cfg` and `minion_cfg` to a release from the [OpenNMS vault](https://vault.opennms.com/horizon/) followed by `-1`, for example:
+Set `:version` in both `opennms_cfg` and `minion_cfg` to a release from the [OpenNMS vault](https://vault.opennms.com/horizon/), for example:
 
 ```ruby
-:version  => "36.0.6-1",
+:version  => "36.0.6",
 ```
 
-Older releases are downloaded from the vault, which can be slow. Check that `:java` and `:postgres` suit the version you choose.
+With `-latest-`, the scripts use the regular OpenNMS repository, which only carries the newest release. With any other value, they also add the vault repository for that version. Downloads from the vault can be slow. Check that `:java` and `:postgres` suit the version you choose.
 
 Then recreate the lab. This deletes its data:
 
 ```bash
 vagrant destroy -f && vagrant up
 ```
+
+The two VMs can run different versions, which is useful for troubleshooting, but matching versions are recommended.
 
 To add a Minion to an OpenNMS VM you already have, set only the Minion's `:version` to match it and run `vagrant up minion`.
 
